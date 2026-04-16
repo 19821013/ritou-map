@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日本の有人離島一覧</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: sans-serif; background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+  header { background: linear-gradient(135deg, #1a6eb5 0%, #0d4a8a 100%); color: white; padding: 1.5rem 1rem 1rem; text-align: center; }
+  header h1 { font-size: 1.4rem; font-weight: 600; margin-bottom: 0.25rem; }
+  header p { font-size: 0.8rem; opacity: 0.85; }
+
+  .controls { background: white; padding: 0.75rem 1rem; border-bottom: 1px solid #e2e8f0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 10; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .controls input[type=text] { flex: 1; min-width: 140px; padding: 0.45rem 0.75rem; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 0.85rem; outline: none; }
+  .controls input[type=text]:focus { border-color: #4299e1; }
+  .controls select { padding: 0.45rem 0.6rem; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 0.85rem; background: white; outline: none; cursor: pointer; }
+
+  .filter-row { background: #f7fafc; padding: 0.5rem 1rem; border-bottom: 1px solid #e2e8f0; display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center; font-size: 0.8rem; }
+  .filter-group { display: flex; align-items: center; gap: 0.4rem; }
+  .filter-group label { color: #718096; white-space: nowrap; }
+  .filter-group input[type=range] { width: 110px; accent-color: #4299e1; }
+  .filter-group span { min-width: 80px; color: #4a5568; font-weight: 500; font-size: 0.75rem; }
+
+  .stats-bar { padding: 0.5rem 1rem; font-size: 0.78rem; color: #718096; background: #f7fafc; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+  .stats-summary { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .stat-chip { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.2rem 0.6rem; font-size: 0.75rem; }
+  .stat-chip strong { color: #2d3748; }
+
+  .view-toggle { display: flex; gap: 0.3rem; }
+  .view-btn { background: #edf2f7; border: none; border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.9rem; color: #718096; }
+  .view-btn.active { background: #4299e1; color: white; }
+  .fav-toggle { padding: 0.3rem 0.7rem; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 0.82rem; background: white; cursor: pointer; color: #718096; white-space: nowrap; }
+  .fav-toggle.active { background: #fffbeb; border-color: #f6ad55; color: #c05621; }
+
+  /* Card view */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; padding: 0.75rem; }
+  .card { background: white; border-radius: 12px; border: 1px solid #e2e8f0; padding: 0.9rem 1rem 0.7rem; transition: box-shadow 0.15s; position: relative; }
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; padding-right: 1.6rem; }
+  .island-name { font-size: 1rem; font-weight: 600; color: #1a202c; }
+  .region-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 99px; font-weight: 500; white-space: nowrap; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.3rem 0.4rem; margin-top: 0.5rem; }
+  .meta-item { font-size: 0.78rem; color: #4a5568; }
+  .meta-label { color: #a0aec0; font-size: 0.7rem; display: block; }
+  .divider { border: none; border-top: 1px solid #f0f4f8; margin: 0.5rem 0; }
+  .pref { font-size: 0.78rem; color: #718096; }
+  .no-results { text-align: center; padding: 3rem 1rem; color: #a0aec0; font-size: 0.9rem; grid-column: 1/-1; }
+
+  .fav-btn { background: none; border: none; cursor: pointer; font-size: 1rem; position: absolute; top: 0.65rem; right: 0.65rem; opacity: 0.3; transition: opacity 0.15s, transform 0.15s; line-height: 1; padding: 0; }
+  .fav-btn:hover { opacity: 0.7; transform: scale(1.25); }
+  .fav-btn.active { opacity: 1; }
+
+  .card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem; }
+  .map-link { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.72rem; color: #4299e1; text-decoration: none; }
+  .map-link:hover { text-decoration: underline; }
+  .note-text { font-size: 0.7rem; color: #a0aec0; flex: 1; text-align: right; }
+
+  /* Table view */
+  .table-wrap { overflow-x: auto; padding: 0.75rem; }
+  table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.05); font-size: 0.82rem; }
+  thead tr { background: #edf2f7; }
+  th { padding: 0.6rem 0.8rem; text-align: left; font-weight: 600; color: #4a5568; white-space: nowrap; }
+  td { padding: 0.5rem 0.8rem; border-bottom: 1px solid #f0f4f8; color: #2d3748; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f7fafc; }
+  .td-name { font-weight: 500; }
+  .td-fav { text-align: center; }
+  .td-fav .fav-btn { position: static; font-size: 0.9rem; }
+
+  .r-hokkaido { background: #ebf8ff; color: #2b6cb0; }
+  .r-tohoku   { background: #f0fff4; color: #276749; }
+  .r-kanto    { background: #faf5ff; color: #553c9a; }
+  .r-chubu    { background: #fffff0; color: #744210; }
+  .r-kinki    { background: #fff5f5; color: #9b2c2c; }
+  .r-chugoku  { background: #fefcbf; color: #744210; }
+  .r-shikoku  { background: #e6fffa; color: #234e52; }
+  .r-kyushu   { background: #fff0e6; color: #9c4221; }
+  .r-okinawa  { background: #e0f7fa; color: #00695c; }
+
+  @media (max-width: 500px) {
+    .meta { grid-template-columns: 1fr 1fr; }
+    .filter-row { gap: 0.75rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏝 日本の有人離島一覧</h1>
+  <p>全国の有人離島を地域・人口・面積で探せます</p>
+</header>
+
+<div class="controls">
+  <input type="text" id="search" placeholder="島名・都道府県で検索…" oninput="render()">
+  <select id="region" onchange="render()">
+    <option value="">全地域</option>
+    <option value="北海道">北海道</option>
+    <option value="東北">東北</option>
+    <option value="関東">関東</option>
+    <option value="中部">中部</option>
+    <option value="近畿">近畿</option>
+    <option value="中国">中国</option>
+    <option value="四国">四国</option>
+    <option value="九州">九州</option>
+    <option value="沖縄">沖縄</option>
+  </select>
+  <select id="sort" onchange="render()">
+    <option value="pop_desc">人口（多い順）</option>
+    <option value="pop_asc">人口（少ない順）</option>
+    <option value="area_desc">面積（大きい順）</option>
+    <option value="area_asc">面積（小さい順）</option>
+    <option value="density_desc">人口密度（高い順）</option>
+    <option value="density_asc">人口密度（低い順）</option>
+    <option value="name">島名（五十音順）</option>
+  </select>
+  <button class="fav-toggle" id="favToggle" onclick="toggleFavFilter()">⭐ お気に入り</button>
+  <div class="view-toggle">
+    <button class="view-btn active" id="btnCard" onclick="setView('card')" title="カード表示">⊞</button>
+    <button class="view-btn" id="btnTable" onclick="setView('table')" title="テーブル表示">☰</button>
+  </div>
+</div>
+
+<div class="filter-row">
+  <div class="filter-group">
+    <label>最小人口:</label>
+    <input type="range" id="minPop" min="0" max="200000" step="1000" value="0" oninput="updateRangeLabels();render()">
+    <span id="minPopLabel">制限なし</span>
+  </div>
+  <div class="filter-group">
+    <label>最小面積:</label>
+    <input type="range" id="minArea" min="0" max="1000" step="1" value="0" oninput="updateRangeLabels();render()">
+    <span id="minAreaLabel">制限なし</span>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="stats-summary" id="stats"></div>
+</div>
+<div id="main"></div>
+
+<script>
+const islands = [
+  { name:"択捉島", pref:"北海道", region:"北海道", area:3183, pop:0, note:"現在は実効支配なし（参考）" },
+  { name:"国後島", pref:"北海道", region:"北海道", area:1489, pop:0, note:"現在は実効支配なし（参考）" },
+  { name:"色丹島", pref:"北海道", region:"北海道", area:255, pop:0, note:"現在は実効支配なし（参考）" },
+  { name:"礼文島", pref:"北海道", region:"北海道", area:81, pop:2500 },
+  { name:"利尻島", pref:"北海道", region:"北海道", area:182, pop:4600 },
+  { name:"奥尻島", pref:"北海道", region:"北海道", area:143, pop:2600 },
+  { name:"天売島", pref:"北海道", region:"北海道", area:5.5, pop:280 },
+  { name:"焼尻島", pref:"北海道", region:"北海道", area:5.2, pop:180 },
+  { name:"佐渡島", pref:"新潟県", region:"中部", area:855, pop:52000 },
+  { name:"粟島", pref:"新潟県", region:"中部", area:9.7, pop:350 },
+  { name:"飛島", pref:"山形県", region:"東北", area:2.8, pop:200 },
+  { name:"江の島", pref:"神奈川県", region:"関東", area:0.4, pop:400 },
+  { name:"大島（伊豆）", pref:"東京都", region:"関東", area:91, pop:7500 },
+  { name:"利島", pref:"東京都", region:"関東", area:4.1, pop:290 },
+  { name:"新島", pref:"東京都", region:"関東", area:23, pop:2600 },
+  { name:"式根島", pref:"東京都", region:"関東", area:3.9, pop:600 },
+  { name:"神津島", pref:"東京都", region:"関東", area:18, pop:1900 },
+  { name:"三宅島", pref:"東京都", region:"関東", area:55, pop:2500 },
+  { name:"御蔵島", pref:"東京都", region:"関東", area:20, pop:320 },
+  { name:"八丈島", pref:"東京都", region:"関東", area:69, pop:7300 },
+  { name:"青ヶ島", pref:"東京都", region:"関東", area:5.9, pop:170 },
+  { name:"父島（小笠原）", pref:"東京都", region:"関東", area:23, pop:2000 },
+  { name:"母島（小笠原）", pref:"東京都", region:"関東", area:19, pop:430 },
+  { name:"淡路島", pref:"兵庫県", region:"近畿", area:592, pop:130000 },
+  { name:"沼島", pref:"兵庫県", region:"近畿", area:3.9, pop:400 },
+  { name:"答志島", pref:"三重県", region:"中部", area:7.1, pop:2800 },
+  { name:"菅島", pref:"三重県", region:"中部", area:3.9, pop:500 },
+  { name:"神島", pref:"三重県", region:"中部", area:0.77, pop:340 },
+  { name:"坂手島", pref:"三重県", region:"中部", area:0.6, pop:300 },
+  { name:"隠岐島（島後）", pref:"島根県", region:"中国", area:242, pop:13500 },
+  { name:"西ノ島（隠岐）", pref:"島根県", region:"中国", area:56, pop:2900 },
+  { name:"中ノ島（隠岐）", pref:"島根県", region:"中国", area:33, pop:2400 },
+  { name:"知夫里島（隠岐）", pref:"島根県", region:"中国", area:13, pop:600 },
+  { name:"壱岐島", pref:"長崎県", region:"九州", area:139, pop:26000 },
+  { name:"対馬", pref:"長崎県", region:"九州", area:696, pop:29000 },
+  { name:"五島列島（福江島）", pref:"長崎県", region:"九州", area:327, pop:35000 },
+  { name:"平戸島", pref:"長崎県", region:"九州", area:163, pop:26000 },
+  { name:"生月島", pref:"長崎県", region:"九州", area:14, pop:6000 },
+  { name:"甑島（上甑島）", pref:"鹿児島県", region:"九州", area:117, pop:6500 },
+  { name:"種子島", pref:"鹿児島県", region:"九州", area:444, pop:28000 },
+  { name:"屋久島", pref:"鹿児島県", region:"九州", area:505, pop:12500 },
+  { name:"奄美大島", pref:"鹿児島県", region:"九州", area:712, pop:58000 },
+  { name:"加計呂麻島", pref:"鹿児島県", region:"九州", area:77, pop:1400 },
+  { name:"喜界島", pref:"鹿児島県", region:"九州", area:57, pop:6800 },
+  { name:"徳之島", pref:"鹿児島県", region:"九州", area:248, pop:22000 },
+  { name:"沖永良部島", pref:"鹿児島県", region:"九州", area:94, pop:12000 },
+  { name:"与論島", pref:"鹿児島県", region:"九州", area:21, pop:5100 },
+  { name:"沖縄本島", pref:"沖縄県", region:"沖縄", area:1207, pop:1160000 },
+  { name:"久米島", pref:"沖縄県", region:"沖縄", area:60, pop:8200 },
+  { name:"渡嘉敷島", pref:"沖縄県", region:"沖縄", area:15, pop:700 },
+  { name:"座間味島", pref:"沖縄県", region:"沖縄", area:6.7, pop:900 },
+  { name:"阿嘉島", pref:"沖縄県", region:"沖縄", area:3.8, pop:320 },
+  { name:"粟国島", pref:"沖縄県", region:"沖縄", area:7.6, pop:760 },
+  { name:"渡名喜島", pref:"沖縄県", region:"沖縄", area:3.7, pop:380 },
+  { name:"南大東島", pref:"沖縄県", region:"沖縄", area:31, pop:1200 },
+  { name:"北大東島", pref:"沖縄県", region:"沖縄", area:11, pop:540 },
+  { name:"伊江島", pref:"沖縄県", region:"沖縄", area:23, pop:4700 },
+  { name:"伊平屋島", pref:"沖縄県", region:"沖縄", area:21, pop:1300 },
+  { name:"伊是名島", pref:"沖縄県", region:"沖縄", area:15, pop:1500 },
+  { name:"宮古島", pref:"沖縄県", region:"沖縄", area:204, pop:56000 },
+  { name:"伊良部島", pref:"沖縄県", region:"沖縄", area:29, pop:6000 },
+  { name:"多良間島", pref:"沖縄県", region:"沖縄", area:20, pop:1100 },
+  { name:"石垣島", pref:"沖縄県", region:"沖縄", area:222, pop:50000 },
+  { name:"西表島", pref:"沖縄県", region:"沖縄", area:289, pop:2400 },
+  { name:"竹富島", pref:"沖縄県", region:"沖縄", area:5.4, pop:350 },
+  { name:"小浜島", pref:"沖縄県", region:"沖縄", area:7.9, pop:490 },
+  { name:"鳩間島", pref:"沖縄県", region:"沖縄", area:0.96, pop:58 },
+  { name:"波照間島", pref:"沖縄県", region:"沖縄", area:13, pop:480 },
+  { name:"与那国島", pref:"沖縄県", region:"沖縄", area:29, pop:1700 },
+  { name:"大三島", pref:"愛媛県", region:"四国", area:64, pop:6300 },
+  { name:"伯方島", pref:"愛媛県", region:"四国", area:24, pop:7800 },
+  { name:"大島（今治）", pref:"愛媛県", region:"四国", area:42, pop:6100 },
+  { name:"因島", pref:"広島県", region:"中国", area:35, pop:20000 },
+  { name:"生口島", pref:"広島県", region:"中国", area:35, pop:9800 },
+  { name:"向島", pref:"広島県", region:"中国", area:22, pop:18000 },
+  { name:"江田島", pref:"広島県", region:"中国", area:77, pop:21000 },
+  { name:"大崎上島", pref:"広島県", region:"中国", area:35, pop:7500 },
+  { name:"豊島（瀬戸内）", pref:"香川県", region:"四国", area:14, pop:820 },
+  { name:"直島", pref:"香川県", region:"四国", area:7.8, pop:3100 },
+  { name:"小豆島", pref:"香川県", region:"四国", area:153, pop:27000 },
+  { name:"女木島", pref:"香川県", region:"四国", area:2.7, pop:190 },
+  { name:"男木島", pref:"香川県", region:"四国", area:1.3, pop:170 },
+  { name:"篠島", pref:"愛知県", region:"中部", area:0.74, pop:1900 },
+  { name:"日間賀島", pref:"愛知県", region:"中部", area:0.55, pop:2000 },
+];
+
+const regionClass = {
+  "北海道":"r-hokkaido","東北":"r-tohoku","関東":"r-kanto","中部":"r-chubu",
+  "近畿":"r-kinki","中国":"r-chugoku","四国":"r-shikoku","九州":"r-kyushu","沖縄":"r-okinawa"
+};
+
+let favorites = JSON.parse(localStorage.getItem("island_favorites") || "[]");
+let viewMode = "card";
+let showFavOnly = false;
+
+function toggleFav(name) {
+  favorites = favorites.includes(name) ? favorites.filter(f => f !== name) : [...favorites, name];
+  localStorage.setItem("island_favorites", JSON.stringify(favorites));
+  render();
+}
+
+function toggleFavFilter() {
+  showFavOnly = !showFavOnly;
+  document.getElementById("favToggle").classList.toggle("active", showFavOnly);
+  render();
+}
+
+function setView(mode) {
+  viewMode = mode;
+  document.getElementById("btnCard").classList.toggle("active", mode === "card");
+  document.getElementById("btnTable").classList.toggle("active", mode === "table");
+  render();
+}
+
+function updateRangeLabels() {
+  const minPop = parseInt(document.getElementById("minPop").value);
+  const minArea = parseFloat(document.getElementById("minArea").value);
+  document.getElementById("minPopLabel").textContent = minPop === 0 ? "制限なし" : minPop.toLocaleString() + "人以上";
+  document.getElementById("minAreaLabel").textContent = minArea === 0 ? "制限なし" : minArea + "km²以上";
+}
+
+function fmtNum(n) {
+  if (n === 0) return "—";
+  return n >= 10000 ? (n / 10000).toFixed(1) + "万人" : n.toLocaleString() + "人";
+}
+function fmtArea(n) {
+  if (!n) return "—";
+  return n >= 100 ? n.toLocaleString() + "km²" : n + "km²";
+}
+function calcDensity(i) {
+  if (!i.pop || !i.area) return 0;
+  return i.pop / i.area;
+}
+function fmtDensity(i) {
+  const d = calcDensity(i);
+  if (d === 0) return "—";
+  return Math.round(d).toLocaleString() + "人/km²";
+}
+function mapUrl(name) {
+  return "https://www.google.com/maps/search/" + encodeURIComponent(name + " 日本");
+}
+function favBtn(name, inline) {
+  const active = favorites.includes(name) ? "active" : "";
+  const style = inline ? ' style="position:static;font-size:0.9rem;"' : "";
+  return `<button class="fav-btn ${active}"${style} onclick="toggleFav('${name.replace(/'/g,"\\'")}')">⭐</button>`;
+}
+
+function render() {
+  const q = document.getElementById("search").value.toLowerCase();
+  const reg = document.getElementById("region").value;
+  const sort = document.getElementById("sort").value;
+  const minPop = parseInt(document.getElementById("minPop").value);
+  const minArea = parseFloat(document.getElementById("minArea").value);
+
+  let data = islands.filter(i => {
+    if (!i.pref) return false;
+    if (reg && i.region !== reg) return false;
+    if (q && !i.name.includes(q) && !i.pref.includes(q)) return false;
+    if (minPop > 0 && i.pop < minPop) return false;
+    if (minArea > 0 && i.area < minArea) return false;
+    if (showFavOnly && !favorites.includes(i.name)) return false;
+    return true;
+  });
+
+  data.sort((a, b) => {
+    if (sort === "pop_desc") return b.pop - a.pop;
+    if (sort === "pop_asc") return a.pop - b.pop;
+    if (sort === "area_desc") return b.area - a.area;
+    if (sort === "area_asc") return a.area - b.area;
+    if (sort === "density_desc") return calcDensity(b) - calcDensity(a);
+    if (sort === "density_asc") return calcDensity(a) - calcDensity(b);
+    return a.name.localeCompare(b.name, "ja");
+  });
+
+  const totalPop = data.reduce((s, i) => s + i.pop, 0);
+  const totalArea = data.reduce((s, i) => s + i.area, 0);
+  document.getElementById("stats").innerHTML =
+    `<span class="stat-chip"><strong>${data.length}</strong> 島</span>` +
+    `<span class="stat-chip">総人口 <strong>${totalPop >= 10000 ? (totalPop / 10000).toFixed(0) + "万" : totalPop.toLocaleString()}人</strong></span>` +
+    `<span class="stat-chip">総面積 <strong>${Math.round(totalArea).toLocaleString()} km²</strong></span>` +
+    (favorites.length > 0 ? `<span class="stat-chip">⭐ ${favorites.length}件</span>` : "");
+
+  const main = document.getElementById("main");
+
+  if (!data.length) {
+    main.innerHTML = '<div style="text-align:center;padding:3rem;color:#a0aec0;font-size:0.9rem;">条件に合う島が見つかりませんでした</div>';
+    return;
+  }
+
+  if (viewMode === "card") {
+    main.innerHTML = `<div class="grid">${data.map(i => `
+      <div class="card">
+        ${favBtn(i.name, false)}
+        <div class="card-header">
+          <span class="island-name">${i.name}</span>
+          <span class="region-badge ${regionClass[i.region] || ''}">${i.region}</span>
+        </div>
+        <div class="pref">${i.pref}</div>
+        <hr class="divider">
+        <div class="meta">
+          <div class="meta-item"><span class="meta-label">人口</span>${fmtNum(i.pop)}</div>
+          <div class="meta-item"><span class="meta-label">面積</span>${fmtArea(i.area)}</div>
+          <div class="meta-item"><span class="meta-label">人口密度</span>${fmtDensity(i)}</div>
+        </div>
+        <div class="card-footer">
+          <a class="map-link" href="${mapUrl(i.name)}" target="_blank" rel="noopener">🗺 地図</a>
+          ${i.note ? `<span class="note-text">${i.note}</span>` : ""}
+        </div>
+      </div>
+    `).join("")}</div>`;
+  } else {
+    main.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr>
+        <th></th>
+        <th>島名</th>
+        <th>都道府県</th>
+        <th>地域</th>
+        <th>人口</th>
+        <th>面積</th>
+        <th>人口密度</th>
+        <th>地図</th>
+        <th>備考</th>
+      </tr></thead>
+      <tbody>${data.map(i => `
+        <tr>
+          <td class="td-fav">${favBtn(i.name, true)}</td>
+          <td class="td-name">${i.name}</td>
+          <td>${i.pref}</td>
+          <td><span class="region-badge ${regionClass[i.region] || ''}">${i.region}</span></td>
+          <td>${fmtNum(i.pop)}</td>
+          <td>${fmtArea(i.area)}</td>
+          <td>${fmtDensity(i)}</td>
+          <td><a class="map-link" href="${mapUrl(i.name)}" target="_blank" rel="noopener">🗺</a></td>
+          <td style="font-size:0.72rem;color:#a0aec0;">${i.note || ""}</td>
+        </tr>
+      `).join("")}</tbody>
+    </table></div>`;
+  }
+}
+
+updateRangeLabels();
+render();
+</script>
+</body>
+</html>
